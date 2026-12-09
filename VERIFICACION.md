@@ -263,3 +263,42 @@ y se pierden al reiniciar si no se exportan a CSV); el audio y la
 imagen no se transcriben ni se procesan con OCR, quedan pendientes
 de revisión con importe 0,00; y no hay todavía CLI ni endpoint de
 API para gastos (solo servicio y dominio, cubiertos por tests).
+
+## Rediseño de la interfaz (2026-12-09)
+
+Identidad propia, distinta del proyecto 1 (escritorio de ventas):
+gestoría / libro de cuentas. Papel `#f4f1e8`, tinta `#1e2a38`,
+sello rojo `#b3261e`, verde contable `#1f6b4a`, líneas de cuaderno
+`#d8d2c4`. Titulares en Palatino (documento), cifras en monoespaciada
+tabular (columnas de libro mayor), cuerpo en sans del sistema.
+Sin barra lateral: membrete de gestoría con sello "AL DÍA", flujo en
+4 pasos con anclas (1 Ingiere → 2 Revisa → 3 Informe → 4 Exporta),
+cifras del mes en curso siempre visibles (facturas, base, IVA
+soportado, total) y la bandeja como tabla-libro mayor: proveedor en
+negrita, importes en mono, estados como sellos de tampón
+(pendiente / revisado / exportado). La factura a mano pasa a un
+desplegable; informe mensual y gastos van en dos columnas. Foco
+visible, `prefers-reduced-motion` respetado, tablas con scroll
+horizontal en móvil. Sin CDNs ni dependencias nuevas; CSS/JS propios.
+Sin cambios de endpoints ni de dominio; 1 test nuevo de interfaz.
+
+Prueba en vivo (puerto 8141, base temporal `/tmp/rediseno2.db`):
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8141/   # 200, con "Libro de facturas", "kpi-total", "Ingiere las facturas"
+curl -s http://127.0.0.1:8141/salud                              # {"estado":"ok"}
+curl -s -X POST http://127.0.0.1:8141/ejemplos/ingerir           # 10 ingeridas, 0 duplicadas, 0 errores
+curl -s http://127.0.0.1:8141/informe/2026/1                     # 4 facturas, base 293.50, IVA 61.64, total 355.14
+curl -s -X POST http://127.0.0.1:8141/facturas/1/revisar         # 200
+curl -s http://127.0.0.1:8141/exportar -o /tmp/rediseno2.csv     # 200 text/csv, factura 1 en estado revisado
+curl -s -X POST http://127.0.0.1:8141/gastos -d '{"texto":"gasto 25,50 comida","remitente":"Maria"}'
+                                                                 # 201, comida 25.50 €
+```
+
+Tests tras el rediseño: `pytest -q` → **50 passed, 0 fallos**
+(49 + 1 nuevo de interfaz); `ruff check src tests` y
+`ruff format --check src tests` limpios.
+
+Pendiente (sin probar): clic real en un navegador (verificado HTML +
+endpoints con curl y TestClient); `iniciar.bat` con doble clic real
+en Windows; Postgres real y Docker, como antes.

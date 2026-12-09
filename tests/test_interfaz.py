@@ -32,6 +32,20 @@ def test_interfaz_en_raiz_devuelve_html(cliente):
     assert "Informe mensual" in respuesta.text
 
 
+def test_interfaz_redisenada_libro_de_facturas(cliente):
+    """Rediseño gestoría: membrete, pasos, cifras del mes y sellos."""
+    respuesta = cliente.get("/")
+    assert respuesta.status_code == 200
+    texto = respuesta.text
+    assert "Libro de facturas" in texto
+    assert "Ingiere las facturas" in texto
+    assert "Revisa las pendientes" in texto
+    assert "kpi-total" in texto
+    assert "kpi-iva" in texto
+    assert 'class="estado ' in texto
+    assert "sello" in texto
+
+
 def test_salud_sigue_ok(cliente):
     assert cliente.get("/salud").json() == {"estado": "ok"}
 
