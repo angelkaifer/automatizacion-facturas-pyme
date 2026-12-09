@@ -11,7 +11,7 @@ class Ajustes(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="FACTURAS_", env_file=".env")
 
     database_url: str = "sqlite:///./facturas.db"
-    puerto: int = 8000
+    puerto: int = 8101
     reglas: str = "config/reglas.json"
 
 

@@ -11,6 +11,22 @@ La "IA" es clasificación por reglas + extracción determinista, con un
 puerto (`Clasificador`) para conectar un LLM externo después sin
 cambiar el dominio. Sin llamadas a ninguna API de pago.
 
+## Probar con interfaz
+
+Sin saber comandos ni rutas, en 3 pasos:
+
+1. Clonar el repositorio (o descargar la carpeta del proyecto).
+2. Doble clic en `iniciar.bat` (Windows) o `./iniciar.sh` (Linux).
+3. Se abre el navegador en <http://127.0.0.1:8101/> con la interfaz.
+
+El lanzador crea el entorno virtual si no existe, instala las
+dependencias, regenera los ficheros de ejemplo e ingiere las 10
+facturas de ejemplo en una base de demo (`facturas_demo.db`, sin
+tocar `facturas.db`). Desde la interfaz se puede: ingerir los
+ejemplos, subir facturas (PDF, CSV, Excel, TXT), crear una factura
+a mano, ver la bandeja y revisar, descargar el CSV de revisadas,
+ver el informe mensual y registrar gastos por mensaje.
+
 ## Problema que resuelve
 
 Una pyme recibe decenas de facturas al mes por email y papel. Alguien
@@ -75,13 +91,21 @@ facturas informe 2026-01
 ### API
 
 ```bash
-facturas servir            # http://127.0.0.1:8000, docs en /docs
+facturas servir            # http://127.0.0.1:8101, interfaz en / y docs en /docs
 ```
 
 | Método | Ruta | Descripción |
 | ------ | ---- | ----------- |
+| GET | `/` | Interfaz web (bandeja, ingesta, informe, gastos) |
 | GET | `/salud` | Comprobación de vida |
 | POST | `/facturas` | Crea una factura (409 si es duplicada, 422 si el total no cuadra) |
+| POST | `/facturas/archivo` | Ingiere un fichero subido (PDF, CSV, Excel, TXT) |
+| POST | `/ejemplos/ingerir` | Ingiere el CSV de ejemplo (10 facturas) |
+| POST | `/ejemplos/regenerar` | Regenera los PDF y el Excel de ejemplo desde el CSV |
+| POST | `/gastos` | Registra un gasto por mensaje |
+| GET | `/gastos` | Gastos por mensaje registrados |
+| GET | `/gastos/informe/{anyo}/{mes}` | Informe mensual de gastos por mensaje |
+| GET | `/gastos/exportar` | CSV con los gastos por mensaje |
 | GET | `/facturas?estado=` | Bandeja de entrada |
 | GET | `/facturas/{id}` | Una factura |
 | POST | `/facturas/{id}/revisar` | pendiente -> revisado |
@@ -91,7 +115,7 @@ facturas servir            # http://127.0.0.1:8000, docs en /docs
 Ejemplo:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/facturas \
+curl -X POST http://127.0.0.1:8101/facturas \
   -H 'Content-Type: application/json' \
   -d '{"numero":"F-2026-001","proveedor":"Endesa Energia SA",
        "fecha":"2026-01-15","base":120.00,"tipo_iva":21,

@@ -109,6 +109,104 @@ Nota: el puerto 8001 estaba ocupado por otra aplicación en esta VM
 en vivo se hizo en el 8123. El puerto por defecto del proyecto sigue
 siendo el 8000 (`FACTURAS_PUERTO`).
 
+## Interfaz web y lanzadores (revisión 2026-12-09)
+
+Comprobación real de la interfaz servida por la propia API en `/`,
+los lanzadores `iniciar.bat` / `iniciar.sh` y el puerto 8101,
+ejecutada con el `.venv` del proyecto (Python 3.12.3):
+
+```bash
+.venv/bin/python -m pytest -q
+# 49 passed, 1 warning in 1.05s  (40 anteriores + 9 nuevos de la interfaz)
+.venv/bin/python -m ruff check src tests scripts   # All checks passed!
+.venv/bin/python -m ruff format --check src tests scripts
+# 28 files already formatted
+```
+
+Qué se añadió:
+
+- Interfaz web en `src/facturas/transporte/interfaz.py` (HTML/CSS/JS
+  en un solo módulo, sin build ni dependencias externas), servida en
+  `GET /` por la API. Desde ella se puede: ingerir las 10 facturas
+  de ejemplo, regenerar los PDF y el Excel de ejemplo desde el CSV,
+  subir una factura (PDF, CSV, Excel, TXT), crear una factura a
+  mano, ver la bandeja con filtro por estado y revisar con un botón,
+  descargar el CSV de revisadas, ver el informe mensual y registrar
+  gastos por mensaje con su lista y descarga a CSV.
+- Endpoints nuevos, mínimos y con tests (`tests/test_interfaz.py`):
+  `POST /facturas/archivo` (subida multipart), `POST
+  /ejemplos/ingerir`, `POST /ejemplos/regenerar`, `POST /gastos`,
+  `GET /gastos`, `GET /gastos/informe/{anyo}/{mes}` y `GET
+  /gastos/exportar`. Sin cambios en la lógica de dominio.
+- Dependencia nueva `python-multipart>=0.0.9` (gratuita, obligatoria
+  para la subida de ficheros en FastAPI), añadida a `pyproject.toml`.
+- Puerto asignado 8101: por defecto en `ajustes.py`, en
+  `.env.example` y en el README (antes 8000).
+- Lanzadores en la raíz: `iniciar.bat` (Windows, prueba `python` y
+  si falla usa `py`) e `iniciar.sh` (Linux). Crean `.venv` si no
+  existe, instalan con `pip install -e ".[dev]"`, copian
+  `.env.example` a `.env` si no existe, regeneran los ejemplos e
+  ingieren el CSV en `facturas_demo.db` (base de demo, sin tocar
+  `facturas.db`; las repeticiones se omiten como duplicados),
+  arrancan el servidor en el puerto 8101 y abren el navegador en
+  `http://127.0.0.1:8101/`.
+- README con la sección "Probar con interfaz" al principio (3
+  pasos) y la tabla de rutas de la API actualizada.
+
+Prueba en vivo del servidor (base temporal `/tmp/demo8101.db`,
+puerto 8101):
+
+```bash
+FACTURAS_DATABASE_URL="sqlite:////tmp/demo8101.db" \
+  .venv/bin/uvicorn facturas.transporte.api:app --host 127.0.0.1 --port 8101
+curl http://127.0.0.1:8101/
+# 200 text/html, 13555 bytes; contiene "Bandeja de entrada",
+# "Ingerir las 10 facturas de ejemplo", "Gasto por mensaje" e "Informe mensual"
+curl http://127.0.0.1:8101/salud
+# {"estado":"ok"}
+curl -X POST http://127.0.0.1:8101/ejemplos/ingerir
+# {"fichero":"facturas_ejemplo.csv","ingeridas":10,"duplicadas":0,"errores":[]}
+curl http://127.0.0.1:8101/facturas
+# 10 facturas; primera: Endesa Energia SA F-2026-001 145.20 suministros
+curl -X POST http://127.0.0.1:8101/facturas/1/revisar
+# 200, estado "revisado"
+curl http://127.0.0.1:8101/informe/2026/1
+# n_facturas 4, total_base 293.50, total_iva_soportado 61.64, total 355.14
+curl -X POST http://127.0.0.1:8101/gastos -d '{"texto":"gasto 25,50 comida","remitente":"Maria"}'
+# 201, concepto "comida", importe "25.50", categoria "comida"
+curl http://127.0.0.1:8101/docs
+# 200
+```
+
+Prueba en vivo de subida de fichero (base temporal
+`/tmp/demo8101b.db`):
+
+```bash
+curl -F "archivo=@examples/factura_ejemplo_1.pdf" http://127.0.0.1:8101/facturas/archivo
+# {"fichero":"factura_ejemplo_1.pdf","ingeridas":1,"duplicadas":0,"errores":[]}
+curl -F "archivo=@examples/facturas_ejemplo.xlsx" http://127.0.0.1:8101/facturas/archivo
+# {"fichero":"facturas_ejemplo.xlsx","ingeridas":9,"duplicadas":1,"errores":[]}
+# 10 facturas en la bandeja tras subir PDF + XLSX
+```
+
+Prueba en vivo de `iniciar.sh` (esta VM Linux, dos ejecuciones):
+
+```bash
+./iniciar.sh
+# Copia .env.example a .env, instala dependencias, regenera los 3 PDF
+# y el XLSX de ejemplo, ingiere 10 facturas en facturas_demo.db,
+# arranca en http://127.0.0.1:8101/; GET / -> 200, 10 facturas en bandeja
+./iniciar.sh   # segunda vez
+# 0 factura(s) ingestada(s), las 10 detectadas como duplicadas;
+# la bandeja sigue con 10 facturas (no destructivo)
+```
+
+Sin probar: `iniciar.bat` no se ha ejecutado (no hay Windows en esta
+VM); la lógica se revisó a mano (detección `python`/`py`, rutas
+`.venv\Scripts\`, `start` del servidor y apertura del navegador),
+pero conviene probarlo con doble clic en un PC con Windows antes de
+darla por buena.
+
 ## Pendiente / no verificado
 
 - Postgres real: el repositorio es SQLAlchemy Core y el código es el

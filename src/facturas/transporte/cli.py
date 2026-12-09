@@ -7,7 +7,7 @@ Uso:
     facturas revisar 1
     facturas exportar salida/facturas.csv
     facturas informe 2026-01
-    facturas servir [--puerto 8000]
+    facturas servir [--puerto 8101]
 """
 
 from __future__ import annotations
